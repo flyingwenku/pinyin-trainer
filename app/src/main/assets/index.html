@@ -17,6 +17,9 @@
 
   header{padding:14px 16px 10px;}
   header h1{font-size:18px; margin:0 0 6px;}
+  #settingsPanelBtn{float:right; font-size:12px; padding:4px 10px; margin-left:6px;
+    border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--sub); cursor:pointer;}
+  #settingsPanelBtn.active{background:#e8f0ff; color:var(--blue); border-color:var(--blue);}
   header .ver{font-size:11px; font-weight:500; color:var(--blue); background:#e8f0ff;
     border-radius:8px; padding:2px 6px; vertical-align:middle; margin-left:4px;}
   header .stats{font-size:11.5px; color:var(--sub); display:flex; flex-wrap:nowrap; white-space:nowrap;
@@ -47,11 +50,12 @@
 
   .card{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
     padding:12px 20px 24px;}
-  .char-row{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+  .char-row{display:flex; align-items:center; justify-content:center;
     min-height:104px; margin-bottom:6px; width:100%;}
-  .char-main{display:flex; align-items:center; justify-content:center; gap:14px; flex:0 0 auto;}
-  .char{font-size:88px; font-weight:700; line-height:1.1; flex:0 0 auto;}
-  .mast{flex:0 0 auto; min-width:82px; padding:8px 10px; border-radius:12px; text-align:center;
+  /* 三列网格 1fr auto 1fr：汉字固定在水平正中，分数框浮于右侧且不挤压汉字 */
+  .char-main{display:grid; grid-template-columns:1fr auto 1fr; align-items:center; width:100%; flex:0 0 auto;}
+  .char{grid-column:2; font-size:88px; font-weight:700; line-height:1.1; text-align:center;}
+  .mast{grid-column:3; justify-self:end; min-width:82px; padding:8px 10px; border-radius:12px; text-align:center;
     border:1px solid var(--line); background:#fff;}
   .mast .mast-num{font-size:20px; line-height:1.15; font-weight:700; color:var(--text);}
   .mast .mast-num small{font-size:11px; font-weight:500; color:var(--sub); margin-left:2px;}
@@ -63,9 +67,10 @@
   .mast.m-focus{background:#fdeeee; border-color:#f6d0d2;}
   .mast.m-focus .mast-num{color:var(--red);}
   .retry-tip{display:none; width:100%; max-width:440px; font-size:13px; line-height:1.45; color:var(--red);
-    background:#fdeeee; border:1px solid #f6d0d2; border-radius:10px; padding:8px 12px; text-align:center;}
+    background:#fdeeee; border:1px solid #f6d0d2; border-radius:10px; padding:8px 12px; text-align:center;
+    white-space:pre-line; margin-bottom:10px;}
   .retry-tip.show{display:block;}
-  .hint{font-size:13px; color:var(--sub); margin-bottom:18px;}
+  .hint{font-size:13px; color:var(--sub); margin-bottom:14px;}
   .input-row{width:100%; display:flex; gap:10px;}
   input#answer{flex:1; height:52px; border:1.5px solid var(--line); border-radius:14px; padding:0 16px;
     font-size:22px; letter-spacing:1px; background:#fff; outline:none;}
@@ -105,11 +110,16 @@
   .bar{height:6px; background:var(--line); border-radius:3px; margin:0 16px 6px; overflow:hidden;}
   .bar > i{display:block; height:100%; background:var(--blue); width:0;}
 
-  .filterbar{display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 16px 0;}
+  /* 设置面板：默认收起，点击标题栏「设置」展开/收起 */
+  .settings-panel{display:none; margin:8px 16px 0; padding:10px; background:#fff;
+    border:1px solid var(--line); border-radius:12px;}
+  .settings-panel.open{display:block;}
+  .filterbar{display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:0;}
   .filterbar input{flex:1 1 240px; min-width:0; height:38px; border:1px solid var(--line); border-radius:10px; padding:0 12px; font-size:14px; outline:none; background:#fff;}
   .filterbar input:focus{border-color:var(--blue);}
   .filterbar button{flex:0 0 auto; white-space:nowrap; height:38px; padding:0 14px; border:1px solid var(--line); border-radius:10px; background:#fff; font-size:14px; cursor:pointer;}
   #strictBtn.strict-on{color:var(--red);border-color:var(--red);background:#fdeeee;}
+  .settings-panel .filters{padding:8px 0 0;}
   @media (max-width:420px){
     .filterbar input{flex:1 1 100%;} /* 窄屏第一行输入框，第二行清除 + 判分开关 */
     .card{padding:12px 16px 24px;}
@@ -119,7 +129,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>拼音纠错练习<span class="ver">v2.1</span><button id="logBtn" style="float:right;font-size:12px;padding:4px 10px;margin-left:6px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--sub);">日志</button><button id="settingsBtn" style="float:right;font-size:12px;padding:4px 10px;margin-left:6px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--sub);">设置</button><button id="syncBtn" style="float:right;font-size:12px;padding:4px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--blue);">同步</button></h1>
+    <h1>拼音纠错练习<span class="ver">v2.1</span><button id="logBtn" style="float:right;font-size:12px;padding:4px 10px;margin-left:6px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--sub);">日志</button><button id="settingsBtn" style="float:right;font-size:12px;padding:4px 10px;margin-left:6px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--sub);">同步设置</button><button id="syncBtn" style="float:right;font-size:12px;padding:4px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--blue);">同步</button><button id="settingsPanelBtn" type="button" aria-expanded="false" aria-controls="settingsPanel">设置</button></h1>
     <div class="stats" title="互斥分类，五类之和 = 范围字数；不熟练含未练习(reps=0)，重点为 lapses≥2 的独立分类">
       <span>范围 <b id="sScope">0</b></span><span class="sep">·</span>
       <span class="m-weak">不熟练 <b id="mWeak">0</b></span><span class="sep">·</span>
@@ -132,12 +142,14 @@
 
   <div class="bar"><i id="barFill"></i></div>
 
-  <div class="filterbar">
-    <input id="filterInput" type="text" placeholder="拼音前缀过滤，如 n 或 n|r|l 或 zhan|nong|ge" autocomplete="off" spellcheck="false">
-    <button id="filterClear">清除</button>
-    <button id="strictBtn" title="切换判分严格度">判分：宽松</button>
+  <div class="settings-panel" id="settingsPanel">
+    <div class="filterbar">
+      <input id="filterInput" type="text" placeholder="拼音前缀过滤，如 n 或 n|r|l 或 zhan|nong|ge" autocomplete="off" spellcheck="false">
+      <button id="filterClear">清除</button>
+      <button id="strictBtn" title="切换判分严格度">判分：宽松</button>
+    </div>
+    <div class="filters" id="filters"></div>
   </div>
-  <div class="filters" id="filters"></div>
 
   <div class="card" id="practiceView">
     <div class="char-row">
@@ -148,13 +160,13 @@
           <div class="mast-label" id="sScoreLabel">不熟练</div>
         </div>
       </div>
-      <div class="retry-tip" id="retryTip"></div>
     </div>
-    <div class="hint" id="hintEl">输入拼音后按回车提交</div>
+    <div class="retry-tip" id="retryTip"></div>
+    <div class="hint" id="hintEl">新字 · 间隔 0 天</div>
     <div class="feedback" id="feedback"></div>
     <div class="input-row">
       <input id="answer" type="text" inputmode="latin" autocomplete="off" autocapitalize="off"
-        autocorrect="off" spellcheck="false" placeholder="输入拼音，回车提交">
+        autocorrect="off" spellcheck="false" placeholder="输入拼音（不带声调）">
     </div>
   </div>
 
@@ -209,8 +221,11 @@ function isStrict(){ try{ return localStorage.getItem(STRICT_KEY)==='1'; }catch(
 function renderStrictBtn(){
   const b=$('strictBtn');
   if(!b) return;
-  b.textContent=isStrict()?'判分：严格':'判分：宽松';
-  b.className=isStrict()?'strict-on':'';
+  const strict=isStrict();
+  b.textContent=strict?'判分：严格':'判分：宽松';
+  b.className=strict?'strict-on':'';
+  // 输入说明只在 placeholder 出现一次，随判分开关同步更新
+  $('answer').placeholder=strict?'输入拼音（含声调）':'输入拼音（不带声调）';
 }
 
 let logSeq = 0;
@@ -498,7 +513,7 @@ function showCard(){
   $('charEl').textContent=state.current.c;
   updateScore(state.current);
   $('retryTip').className='retry-tip'; $('retryTip').textContent='';
-  $('hintEl').textContent=`输入${isStrict()?'拼音（含声调）':'拼音（不带声调）'}· 回车提交 · ${info} · 间隔 ${fs.iv||0} 天`;
+  $('hintEl').textContent=`${info} · 间隔 ${fs.iv||0} 天`;
   $('answer').value='';
   $('feedback').className='feedback'; $('feedback').innerHTML='';
   $('answer').disabled=false;
@@ -569,14 +584,14 @@ function toneMark(py){
 function correctPinyinText(it){
   return (isStrict()?it.t.map(toneMark):it.a).join(' / ');
 }
-/* 原地重试：立即给出正确拼音，并随次数追加声母/韵母/声调/参考 */
+/* 原地重试：统一格式给出正确拼音，随次数追加简洁的声母/韵母/声调参考（第二行） */
 function retryHint(it, n){
-  let s='不对，正确拼音：'+correctPinyinText(it)+'，再试一次';
-  if(n>=2) s+=' · 声母 '+it.i;
-  if(n>=3) s+=' · 韵母 '+it.f;
-  if(n>=4) s+=' · 声调 '+(it.t[0].slice(-1)||'');
-  if(n>=5) s+=' · 参考：'+it.t.join(' / ');
-  return s;
+  const first='不对，正确拼音：'+correctPinyinText(it)+'，再试一次';
+  let ref='';
+  if(n>=2) ref+='声母 '+it.i;
+  if(n>=3) ref+=(ref?' · ':'')+'韵母 '+it.f;
+  if(n>=4) ref+=(ref?' · ':'')+'声调 '+(it.t[0].slice(-1)||'');
+  return ref ? first+'\n参考：'+ref : first;
 }
 /* 由现有交互推导 rating：答错不结算；答对且本轮错过则评级不高于 Hard，
    错≥3 次按 Again（+5 分钟短时重练），一次过才按声调完整度/用时给 Good/Easy */
@@ -758,6 +773,11 @@ $('backBtn').onclick=backToPractice;
 $('clearWrongBtn').onclick=()=>{
   clearScopePractice();
   renderPending(); updateStats();
+};
+$('settingsPanelBtn').onclick=function(){
+  const panel=$('settingsPanel'), open=panel.classList.toggle('open');
+  this.setAttribute('aria-expanded', open?'true':'false');
+  this.classList.toggle('active', open);
 };
 $('filterInput').addEventListener('change', ()=>setFilter($('filterInput').value));
 $('filterInput').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); setFilter($('filterInput').value); } });
