@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='13' ry='13' fill='%233370FF'/%3E%3Ctext x='32' y='33' font-size='38' font-family='Microsoft YaHei,PingFang SC,Noto Sans SC,sans-serif' font-weight='bold' fill='%23fff' text-anchor='middle' dominant-baseline='central'%3E%E6%8B%BC%3C/text%3E%3C/svg%3E">
-<title>拼音纠错练习</title>
+<title>拼音纠错练习 v2.1</title>
 <style>
   :root{
     --bg:#f5f6f8; --card:#fff; --text:#1f2329; --sub:#646a73; --line:#e5e6eb;
@@ -15,11 +15,22 @@
     font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;}
   .wrap{max-width:480px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column;}
 
-  header{padding:16px 16px 10px;}
-  header h1{font-size:18px; margin:0 0 4px;}
-  header .stats{font-size:13px; color:var(--sub); display:flex; gap:14px;}
-  header .stats b{color:var(--text);}
-  .stat-right b{color:var(--green);} .stat-wrong b{color:var(--red);}
+  header{padding:14px 16px 10px;}
+  header h1{font-size:18px; margin:0 0 6px;}
+  header .ver{font-size:11px; font-weight:500; color:var(--blue); background:#e8f0ff;
+    border-radius:8px; padding:2px 6px; vertical-align:middle; margin-left:4px;}
+  header .stats{font-size:11.5px; color:var(--sub); display:flex; flex-wrap:nowrap; white-space:nowrap;
+    align-items:center; gap:2px 5px; overflow-x:auto; scrollbar-width:none;}
+  header .stats::-webkit-scrollbar{display:none;}
+  header .stats > span{flex:none;}
+  header .stats .sep{color:#c9cdd4;}
+  header .stats b{color:var(--text); font-weight:600;}
+  header .stats .m-weak b{color:var(--amber);}
+  header .stats .m-normal b{color:var(--blue);} header .stats .m-skilled b{color:#2b9e6b;}
+  header .stats .m-mastered b{color:var(--green);} header .stats .m-focus b{color:var(--red);}
+  @media (max-width:420px){
+    header .stats{font-size:10.5px; gap:1px 3px;}
+  }
 
   .tabs{display:flex; gap:8px; padding:0 16px; overflow-x:auto; scrollbar-width:none;}
   .tabs::-webkit-scrollbar{display:none;}
@@ -36,7 +47,22 @@
 
   .card{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
     padding:12px 20px 24px;}
-  .char{font-size:88px; font-weight:700; line-height:1.1; margin-bottom:8px;}
+  .char-row{display:flex; align-items:center; justify-content:center; gap:14px; min-height:104px; margin-bottom:6px;}
+  .char{font-size:88px; font-weight:700; line-height:1.1;}
+  .mast{flex:none; min-width:82px; padding:8px 10px; border-radius:12px; text-align:center;
+    border:1px solid var(--line); background:#fff;}
+  .mast .mast-num{font-size:20px; line-height:1.15; font-weight:700; color:var(--text);}
+  .mast .mast-num small{font-size:11px; font-weight:500; color:var(--sub); margin-left:2px;}
+  .mast .mast-label{font-size:11px; color:var(--sub); margin-top:3px;}
+  .mast.m-weak{background:#fff7eb; border-color:#ffd9a8;}
+  .mast.m-normal{background:#eef4ff; border-color:#c9dcff;}
+  .mast.m-skilled{background:#ecf9f0; border-color:#c2ead0;}
+  .mast.m-mastered{background:#e6f7ec; border-color:#a7e0bb;}
+  .mast.m-focus{background:#fdeeee; border-color:#f6d0d2;}
+  .mast.m-focus .mast-num{color:var(--red);}
+  .retry-tip{display:none; align-self:flex-start; font-size:12px; line-height:1.4; color:var(--red);
+    background:#fdeeee; border:1px solid #f6d0d2; border-radius:10px; padding:7px 10px; max-width:150px;}
+  .retry-tip.show{display:block;}
   .hint{font-size:13px; color:var(--sub); margin-bottom:18px;}
   .input-row{width:100%; display:flex; gap:10px;}
   input#answer{flex:1; height:52px; border:1.5px solid var(--line); border-radius:14px; padding:0 16px;
@@ -45,13 +71,6 @@
   button.primary{height:52px; padding:0 20px; border:none; border-radius:14px; background:var(--blue);
     color:#fff; font-size:16px; cursor:pointer;}
   button.primary:active{opacity:.85;}
-
-  /* 本次（临时）答错的字，刷新即清空 */
-  .session-wrong{display:none; width:100%; margin-top:16px; flex-wrap:wrap; gap:8px; align-content:flex-start;}
-  .session-wrong .sw-title{width:100%; font-size:12px; color:var(--sub); margin-bottom:2px;}
-  .session-wrong .sw{display:flex; align-items:baseline; gap:6px; padding:5px 10px; border-radius:10px;
-    background:#fdeeee; border:1px solid #f6d0d2; color:var(--red); font-size:12.5px; line-height:1.2;}
-  .session-wrong .sw b{font-size:17px; font-weight:700;}
 
   .feedback{width:100%; margin:0 0 10px; border-radius:10px; padding:8px 12px; display:none;}
   .feedback.ok{display:block; background:#ecf9f0;}
@@ -94,11 +113,14 @@
 <body>
 <div class="wrap">
   <header>
-        <h1>拼音纠错练习<button id="logBtn" style="float:right;font-size:12px;padding:4px 10px;margin-left:6px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--sub);">日志</button><button id="settingsBtn" style="float:right;font-size:12px;padding:4px 10px;margin-left:6px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--sub);">设置</button><button id="syncBtn" style="float:right;font-size:12px;padding:4px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--blue);">同步</button></h1>
-    <div class="stats">
-      <span>范围 <b id="sScope">0</b></span>
-      <span>待练 <b id="sPending">0</b></span>
-      <span>进度 <b id="sProg">0/0</b></span>
+    <h1>拼音纠错练习<span class="ver">v2.1</span><button id="logBtn" style="float:right;font-size:12px;padding:4px 10px;margin-left:6px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--sub);">日志</button><button id="settingsBtn" style="float:right;font-size:12px;padding:4px 10px;margin-left:6px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--sub);">设置</button><button id="syncBtn" style="float:right;font-size:12px;padding:4px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--blue);">同步</button></h1>
+    <div class="stats" title="互斥分类，五类之和 = 范围字数；不熟练含未练习(reps=0)，重点为 lapses≥2 的独立分类">
+      <span>范围 <b id="sScope">0</b></span><span class="sep">·</span>
+      <span class="m-weak">不熟练 <b id="mWeak">0</b></span><span class="sep">·</span>
+      <span class="m-normal">一般 <b id="mNormal">0</b></span><span class="sep">·</span>
+      <span class="m-skilled">熟练 <b id="mSkilled">0</b></span><span class="sep">·</span>
+      <span class="m-mastered">非常熟练 <b id="mMastered">0</b></span><span class="sep">·</span>
+      <span class="m-focus">重点 <b id="mFocus">0</b></span>
     </div>
   </header>
 
@@ -112,14 +134,20 @@
   <div class="filters" id="filters"></div>
 
   <div class="card" id="practiceView">
-    <div class="char" id="charEl">字</div>
+    <div class="char-row">
+      <div class="char" id="charEl">字</div>
+      <div class="mast m-weak" id="scoreEl" title="熟练度 0–100 分，仅由本地 FSRS 状态推导：稳定性 S 对数映射，减去难度 D 与失误次数扣分">
+        <div class="mast-num"><b id="sScore">0</b><small>分</small></div>
+        <div class="mast-label" id="sScoreLabel">不熟练</div>
+      </div>
+      <div class="retry-tip" id="retryTip"></div>
+    </div>
     <div class="hint" id="hintEl">输入拼音后按回车提交</div>
     <div class="feedback" id="feedback"></div>
     <div class="input-row">
       <input id="answer" type="text" inputmode="latin" autocomplete="off" autocapitalize="off"
         autocorrect="off" spellcheck="false" placeholder="输入拼音，回车提交">
     </div>
-    <div class="session-wrong" id="sessionWrong"></div>
   </div>
 
   <div class="panel" id="resultView">
@@ -152,11 +180,11 @@ const state = {
   viewPos: 0,
   current: null,
   answered: false,
+  retries: 0,
   cardShownAt: 0,
   recordMap: loadRecord(),
 };
 let autoNextTimer = null;
-let sessionWrong = [];   // 本次练习答错的字，仅内存、刷新或换过滤即清空
 
 const DAY_MS = 86400000;
 const STRICT_KEY = 'py_strict';   // 设备私有设置，不写入 progress.json、不参与同步
@@ -336,6 +364,29 @@ function applyFsrsReview(r, g, now){
   r.st = g===1 ? (first?1:3) : (s<1?1:2);
   return {s:r.s, d:r.d, r:r.r, iv:iv, due:due, reps:r.reps, lapses:r.lapses, st:r.st};
 }
+/* ---------- 熟练度 0–100 分：只从本地 recordMap 的 FSRS 状态推导，不新增同步字段 ----------
+   口径：未练习(reps=0)为 0 分并归入不熟练；否则稳定性 S 取对数映射（0.4 天→0 分，180 天→100 分），
+   减去难度 D 扣分 (D-1)*2.5 与失误扣分 min(30, lapses*6)，裁剪到 0–100，随作答刷新且不随机跳动。
+   五类互斥：重点练习(lapses≥2，反复错) > 非常熟练(≥80) > 熟练(≥60) > 一般(≥40) > 不熟练(<40，含未练习) */
+const MASTERY_CATS = [['weak','不熟练'],['normal','一般'],
+  ['skilled','熟练'],['mastered','非常熟练'],['focus','重点练习']];
+function masteryOf(r){
+  const fs=fsrsState(r);
+  if(fs.reps===0) return {score:0, key:'weak', label:'不熟练'};
+  const sScore=(Math.log10(clamp(fs.s,0.4,180))-Math.log10(0.4))/(Math.log10(180)-Math.log10(0.4))*100;
+  const score=clamp(Math.round(sScore-(clamp(fs.d,1,10)-1)*2.5-Math.min(30,fs.lapses*6)),0,100);
+  let key='weak', label='不熟练';
+  if(fs.lapses>=2){ key='focus'; label='重点练习'; }
+  else if(score>=80){ key='mastered'; label='非常熟练'; }
+  else if(score>=60){ key='skilled'; label='熟练'; }
+  else if(score>=40){ key='normal'; label='一般'; }
+  return {score, key, label};
+}
+function masteryStats(scope){
+  const m={weak:0,normal:0,skilled:0,mastered:0,focus:0};
+  scope.forEach(it=>{ m[masteryOf(state.recordMap[it.c]).key]++; });
+  return m;
+}
 
 /* ---------- 数据 / 过滤 ---------- */
 const ALL_ITEMS = (function(){
@@ -399,8 +450,6 @@ function renderFilterBar(){
 }
 function setFilter(f){
   const t0=performance.now();
-  sessionWrong=[];
-  renderSessionWrong();
   state.filter=f||'all';
   $('filterInput').value=state.filter==='all'?'':state.filter;
   renderFilterBar();
@@ -420,6 +469,13 @@ function nextInView(from){
 function clearAutoNext(){
   if(autoNextTimer){ clearTimeout(autoNextTimer); autoNextTimer=null; }
 }
+function updateScore(it){
+  const m=masteryOf(state.recordMap[it.c]);
+  $('sScore').textContent=m.score;
+  $('sScoreLabel').textContent=m.label;
+  $('scoreEl').className='mast m-'+m.key;
+  return m;
+}
 function showCard(){
   clearAutoNext();
   const hit=nextInView(state.viewPos);
@@ -427,10 +483,13 @@ function showCard(){
   state.viewPos=hit;
   state.current=state.queue[hit];
   state.answered=false;
+  state.retries=0;
   state.cardShownAt=Date.now();
   const fs=fsrsState(ensureRecord(state.current));
   const info=fs.reps===0?'新字':(isDue(state.recordMap[state.current.c])?'到期复习':'抽查');
   $('charEl').textContent=state.current.c;
+  updateScore(state.current);
+  $('retryTip').className='retry-tip'; $('retryTip').textContent='';
   $('hintEl').textContent=`输入${isStrict()?'拼音（含声调）':'拼音（不带声调）'}· 回车提交 · ${info} · 间隔 ${fs.iv||0} 天`;
   $('answer').value='';
   $('feedback').className='feedback'; $('feedback').innerHTML='';
@@ -440,12 +499,15 @@ function showCard(){
 }
 function updateStats(){
   const scope=scopeItems();
-  const done=scope.filter(it=>!isDue(ensureRecord(it))).length;
-  const pending=scope.length-done;
+  const m=masteryStats(scope);
+  const seen=scope.filter(it=>fsrsState(state.recordMap[it.c]).reps>0).length;
   $('sScope').textContent=scope.length;
-  $('sPending').textContent=pending;
-  $('sProg').textContent=done+'/'+scope.length;
-  $('barFill').style.width=scope.length?(done/scope.length*100)+'%':'0';
+  $('mWeak').textContent=m.weak;
+  $('mNormal').textContent=m.normal;
+  $('mSkilled').textContent=m.skilled;
+  $('mMastered').textContent=m.mastered;
+  $('mFocus').textContent=m.focus;
+  $('barFill').style.width=scope.length?(seen/scope.length*100)+'%':'0';
   saveSession();
 }
 /* Again 的短时重练：本轮隔几题再出现；其它 rating 按 FSRS due 到期后再复习 */
@@ -482,10 +544,21 @@ function isAnswerCorrect(it, raw){
   const input=norm(raw);
   return !!input && it.a.some(a=>{ a=norm(a); return a===input || a.indexOf(input)===0; });
 }
-/* 由现有交互推导 rating：答错=Again；答对按声调完整度、用时、本轮是否错过来定 Hard/Good/Easy */
-function ratingFor(ok, exactTone, prefixOnly, elapsedMs, priorWrong){
+/* 原地重试的渐进提示：声母 → 韵母 → 声调 → 参考答案 */
+function retryHint(it, n){
+  let s='不对，再试一次';
+  if(n>=2) s+=' · 声母 '+it.i;
+  if(n>=3) s+=' · 韵母 '+it.f;
+  if(n>=4) s+=' · 声调 '+it.t[0].slice(-1);
+  if(n>=5) s+=' · 参考：'+it.t.join(' / ');
+  return s;
+}
+/* 由现有交互推导 rating：答错不结算；答对且本轮错过则评级不高于 Hard，
+   错≥3 次按 Again（+5 分钟短时重练），一次过才按声调完整度/用时给 Good/Easy */
+function ratingFor(ok, exactTone, prefixOnly, elapsedMs, retryCount){
   if(!ok) return 1;
-  if(priorWrong || prefixOnly) return 2;
+  if(retryCount>=3) return 1;
+  if(retryCount>0 || prefixOnly) return 2;
   if(exactTone) return elapsedMs<=4000 ? 4 : 3;
   return elapsedMs<=8000 ? 3 : 2;
 }
@@ -497,46 +570,42 @@ function submit(){
   const it=state.current, r=ensureRecord(it);
   const ok=isAnswerCorrect(it, raw);
   const judgeMs=performance.now()-t0;
+  if(!ok){
+    // 答错不结算 FSRS、不跳题：原地提示、清空并保持焦点，允许反复重试
+    state.retries++;
+    const tip=$('retryTip');
+    tip.className='retry-tip show';
+    tip.textContent=retryHint(it, state.retries);
+    $('feedback').className='feedback'; $('feedback').innerHTML='';
+    $('answer').value='';
+    $('answer').focus();
+    logEvent('retry', 'char='+it.c+' tries='+state.retries+' judgeMs='+judgeMs.toFixed(1));
+    return;
+  }
   state.answered=true;
   const exactTone=isStrict() ? ok : it.t.some(t=>normTone(t)===normTone(raw));
   const prefixOnly=!isStrict() && !exactTone && it.a.every(a=>norm(raw).length<norm(a).length && norm(a).indexOf(norm(raw))===0);
-  const priorWrong=sessionWrong.some(x=>x.c===it.c);
-  const g=ratingFor(ok, exactTone, prefixOnly, Date.now()-(state.cardShownAt||Date.now()), priorWrong);
+  const g=ratingFor(true, exactTone, prefixOnly, Date.now()-(state.cardShownAt||Date.now()), state.retries);
   const fs=applyFsrsReview(r, g, Date.now());
   const fb=$('feedback');
   let gap=0;
   if(g===1){
     gap=requeue(it);
-    addSessionWrong(it);
-    fb.className='feedback no';
-    fb.innerHTML=`<div class="fb-title">✗ 正确：${it.a.join(' / ')} · Again · 稍后重练</div>`;
   }else{
     dropAfter(it);   // 按 FSRS due 到期后再复习，不再「通过即毕业」
-    fb.className='feedback ok';
-    fb.innerHTML=`<div class="fb-title">✓ 正确 · ${['','Again','Hard','Good','Easy'][g]} · ${fs.iv} 天后复习</div>`;
-    autoNextTimer=setTimeout(()=>{ autoNextTimer=null; next(); }, 350);
   }
+  fb.className='feedback ok';
+  fb.innerHTML=`<div class="fb-title">✓ 正确 · ${['','Again','Hard','Good','Easy'][g]} · ${g===1?'5 分钟后重练':fs.iv+' 天后复习'}</div>`;
+  $('retryTip').className='retry-tip'; $('retryTip').textContent='';
+  updateScore(it);
   saveRecord();
   const tStats=performance.now();
   updateStats();
   const statsMs=performance.now()-tStats;
-  logEvent('answer', 'char='+it.c+' ok='+ok+' g='+g+' s='+fs.s+' d='+fs.d+' r='+fs.r+' iv='+fs.iv+
-    ' reps='+fs.reps+' lapses='+fs.lapses+' gap='+gap+
+  autoNextTimer=setTimeout(()=>{ autoNextTimer=null; next(); }, 350);
+  logEvent('answer', 'char='+it.c+' ok='+ok+' retries='+state.retries+' g='+g+' s='+fs.s+
+    ' d='+fs.d+' r='+fs.r+' iv='+fs.iv+' reps='+fs.reps+' lapses='+fs.lapses+' gap='+gap+
     ' judgeMs='+judgeMs.toFixed(1)+' statsMs='+statsMs.toFixed(1)+' totalMs='+(performance.now()-t0).toFixed(1));
-}
-/* 临时错题：只在内存里，刷新/换过滤即清空，不写进学习记录 */
-function addSessionWrong(it){
-  const hit=sessionWrong.find(x=>x.c===it.c);
-  if(hit) hit.a=it.a.slice(); else sessionWrong.push({c:it.c, a:it.a.slice()});
-  renderSessionWrong();
-}
-function renderSessionWrong(){
-  const el=$('sessionWrong');
-  if(!sessionWrong.length){ el.innerHTML=''; el.style.display='none'; return; }
-  el.style.display='flex';
-  el.innerHTML='<div class="sw-title">本次答错</div>'+sessionWrong.map(function(x){
-    return '<div class="sw"><b>'+x.c+'</b>'+x.a.join(' / ')+'</div>';
-  }).join('');
 }
 function next(){
   clearAutoNext();
@@ -578,9 +647,9 @@ function renderPending(){
   $('practiceView').style.display='none';
   $('resultView').classList.remove('show');
   if(!list.length){ $('wrongListBox').innerHTML='<div class="empty">暂无到期复习 🎉</div>'; return; }
-  $('wrongListBox').innerHTML=list.map(e=>{ const fs=fsrsState(ensureRecord(e));
+  $('wrongListBox').innerHTML=list.map(e=>{ const fs=fsrsState(ensureRecord(e)), m=masteryOf(state.recordMap[e.c]);
     return `<div class="wrong-item"><div class="wc">${e.c}</div><div class="wp">${e.t.join(' / ')}
-    <div class="alt" style="margin-top:4px">${fs.reps===0?'新字':'上次 '+(fs.last?Math.floor((Date.now()-fs.last)/DAY_MS):0)+' 天前'} · 间隔 ${fs.iv||0} 天</div></div></div>`; }).join('');
+    <div class="alt" style="margin-top:4px">${fs.reps===0?'新字':'上次 '+(fs.last?Math.floor((Date.now()-fs.last)/DAY_MS):0)+' 天前'} · 间隔 ${fs.iv||0} 天 · 熟练度 ${m.score} 分（${m.label}）</div></div></div>`; }).join('');
 }
 function backToPractice(){
   $('wrongView').style.display='none';
@@ -623,6 +692,7 @@ window.onProgressSynced = function(){
     const keepCard=practicing && cur && !state.answered && !!state.recordMap[cur];
     if(keepCard){
       $('answer').value=draft;
+      updateScore(state.current);
       updateStats();
     }else{
       buildQueue(false);
