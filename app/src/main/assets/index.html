@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='13' ry='13' fill='%233370FF'/%3E%3Ctext x='32' y='33' font-size='38' font-family='Microsoft YaHei,PingFang SC,Noto Sans SC,sans-serif' font-weight='bold' fill='%23fff' text-anchor='middle' dominant-baseline='central'%3E%E6%8B%BC%3C/text%3E%3C/svg%3E">
-<title>拼音纠错练习 v2.1</title>
+<title>拼音纠错练习 v2.3</title>
 <style>
   :root{
     --bg:#f5f6f8; --card:#fff; --text:#1f2329; --sub:#646a73; --line:#e5e6eb;
@@ -17,12 +17,17 @@
 
   header{padding:14px 16px 10px;}
   header h1{font-size:18px; margin:0 0 6px;}
+  #appTitle{user-select:none; -webkit-user-select:none;}
   #settingsPanelBtn{float:right; font-size:12px; padding:4px 10px; margin-left:6px;
     border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--sub); cursor:pointer;}
   #settingsPanelBtn.active{background:#e8f0ff; color:var(--blue); border-color:var(--blue);}
   header .ver{font-size:11px; font-weight:500; color:var(--blue); background:#e8f0ff;
     border-radius:8px; padding:2px 6px; vertical-align:middle; margin-left:4px;}
-  header .stats{font-size:11.5px; color:var(--sub); display:flex; flex-wrap:nowrap; white-space:nowrap;
+  .stats-row{display:flex; align-items:center; gap:6px;}
+  .strict-badge{flex:none; height:22px; padding:0 7px; border:1px solid var(--line); border-radius:11px;
+    background:#fff; color:var(--sub); font-size:11px; line-height:20px; cursor:pointer; white-space:nowrap;}
+  .strict-badge.strict-on{color:var(--red); border-color:var(--red); background:#fdeeee;}
+  header .stats{flex:1; min-width:0; font-size:11.5px; color:var(--sub); display:flex; flex-wrap:nowrap; white-space:nowrap;
     align-items:center; gap:2px 5px; overflow-x:auto; scrollbar-width:none;}
   header .stats::-webkit-scrollbar{display:none;}
   header .stats > span{flex:none;}
@@ -33,6 +38,7 @@
   header .stats .m-mastered b{color:var(--green);} header .stats .m-focus b{color:var(--red);}
   @media (max-width:420px){
     header .stats{font-size:10.5px; gap:1px 3px;}
+    .strict-badge{font-size:10px; padding:0 6px; height:20px; line-height:18px;}
   }
 
   .tabs{display:flex; gap:8px; padding:0 16px; overflow-x:auto; scrollbar-width:none;}
@@ -82,9 +88,11 @@
   .feedback{width:100%; margin:0 0 10px; border-radius:10px; padding:8px 12px; display:none;}
   .feedback.ok{display:block; background:#ecf9f0;}
   .feedback.no{display:block; background:#fdeeee;}
+  .feedback.skip{display:block; background:#fff7eb;}
   .feedback .fb-title{font-size:15px; font-weight:600; margin:0; line-height:1.35;}
   .feedback.ok .fb-title{color:var(--green);}
   .feedback.no .fb-title{color:var(--red);}
+  .feedback.skip .fb-title{color:var(--amber);}
 
   .actions{display:flex; gap:10px; width:100%; margin-top:16px;}
   .actions button{flex:1; height:46px; border-radius:12px; font-size:15px; cursor:pointer; border:1px solid var(--line); background:#fff; color:var(--text);}
@@ -110,7 +118,7 @@
   .bar{height:6px; background:var(--line); border-radius:3px; margin:0 16px 6px; overflow:hidden;}
   .bar > i{display:block; height:100%; background:var(--blue); width:0;}
 
-  /* 设置面板：默认收起，点击标题栏「设置」展开/收起 */
+  /* 词库设置面板：默认收起，点击标题栏「词库设置」展开/收起；判分开关独立于主界面顶部 */
   .settings-panel{display:none; margin:8px 16px 0; padding:10px; background:#fff;
     border:1px solid var(--line); border-radius:12px;}
   .settings-panel.open{display:block;}
@@ -118,10 +126,9 @@
   .filterbar input{flex:1 1 240px; min-width:0; height:38px; border:1px solid var(--line); border-radius:10px; padding:0 12px; font-size:14px; outline:none; background:#fff;}
   .filterbar input:focus{border-color:var(--blue);}
   .filterbar button{flex:0 0 auto; white-space:nowrap; height:38px; padding:0 14px; border:1px solid var(--line); border-radius:10px; background:#fff; font-size:14px; cursor:pointer;}
-  #strictBtn.strict-on{color:var(--red);border-color:var(--red);background:#fdeeee;}
   .settings-panel .filters{padding:8px 0 0;}
   @media (max-width:420px){
-    .filterbar input{flex:1 1 100%;} /* 窄屏第一行输入框，第二行清除 + 判分开关 */
+    .filterbar input{flex:1 1 100%;} /* 窄屏第一行输入框，第二行清除 */
     .card{padding:12px 16px 24px;}
   }
 </style>
@@ -129,14 +136,17 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>拼音纠错练习<span class="ver">v2.1</span><button id="logBtn" style="float:right;font-size:12px;padding:4px 10px;margin-left:6px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--sub);">日志</button><button id="settingsBtn" style="float:right;font-size:12px;padding:4px 10px;margin-left:6px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--sub);">同步设置</button><button id="syncBtn" style="float:right;font-size:12px;padding:4px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--blue);">同步</button><button id="settingsPanelBtn" type="button" aria-expanded="false" aria-controls="settingsPanel">设置</button></h1>
-    <div class="stats" title="互斥分类，五类之和 = 范围字数；不熟练含未练习(reps=0)，重点为 lapses≥2 的独立分类">
-      <span>范围 <b id="sScope">0</b></span><span class="sep">·</span>
-      <span class="m-weak">不熟练 <b id="mWeak">0</b></span><span class="sep">·</span>
-      <span class="m-normal">一般 <b id="mNormal">0</b></span><span class="sep">·</span>
-      <span class="m-skilled">熟练 <b id="mSkilled">0</b></span><span class="sep">·</span>
-      <span class="m-mastered">非常熟练 <b id="mMastered">0</b></span><span class="sep">·</span>
-      <span class="m-focus">重点 <b id="mFocus">0</b></span>
+    <h1><span id="appTitle">拼音纠错练习</span><span class="ver">v2.3</span><button id="settingsBtn" style="float:right;font-size:12px;padding:4px 10px;margin-left:6px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--sub);">同步设置</button><button id="settingsPanelBtn" type="button" aria-expanded="false" aria-controls="settingsPanel">词库设置</button></h1>
+    <div class="stats-row">
+      <div class="stats" title="互斥分类，五类之和 = 范围字数；不熟练含未练习(reps=0)，重点为 lapses≥2 的独立分类">
+        <span>范围 <b id="sScope">0</b></span><span class="sep">·</span>
+        <span class="m-weak">不熟练 <b id="mWeak">0</b></span><span class="sep">·</span>
+        <span class="m-normal">一般 <b id="mNormal">0</b></span><span class="sep">·</span>
+        <span class="m-skilled">熟练 <b id="mSkilled">0</b></span><span class="sep">·</span>
+        <span class="m-mastered">非常熟练 <b id="mMastered">0</b></span><span class="sep">·</span>
+        <span class="m-focus">重点 <b id="mFocus">0</b></span>
+      </div>
+      <button id="strictBtn" type="button" class="strict-badge" title="切换判分严格度">宽松</button>
     </div>
   </header>
 
@@ -146,7 +156,6 @@
     <div class="filterbar">
       <input id="filterInput" type="text" placeholder="拼音前缀过滤，如 n 或 n|r|l 或 zhan|nong|ge" autocomplete="off" spellcheck="false">
       <button id="filterClear">清除</button>
-      <button id="strictBtn" title="切换判分严格度">判分：宽松</button>
     </div>
     <div class="filters" id="filters"></div>
   </div>
@@ -200,30 +209,33 @@ const state = {
   viewPos: 0,
   current: null,
   answered: false,
-  retries: 0,
+  retryCount: 0,   // 本次出现后答错次数；>0 表示已看过正确拼音，答对不计入统计
   cardShownAt: 0,
   recordMap: loadRecord(),
 };
 let autoNextTimer = null;
 
 const DAY_MS = 86400000;
+const MAX_IV_DAYS = 14;   // 复习间隔封顶：任何字最迟 14 天内回炉
 const STRICT_KEY = 'py_strict';   // 设备私有设置，不写入 progress.json、不参与同步
 const FSRS = {
   // FSRS-5 默认 19 参数（open-spaced-repetition）
   w: [0.40255, 1.18385, 3.173, 15.69105, 7.1949, 0.5345, 1.4604, 0.0046,
       1.54575, 0.1192, 1.01925, 1.9395, 0.11, 0.29605, 2.2698, 0.2315,
       2.9898, 0.51655, 0.6621],
-  decay: -0.5, factor: 19/81, retention: 0.9,
+  decay: -0.5, factor: 19/81, retention: 0.95,
   sMin: 0.01, sMax: 36500, dMin: 1, dMax: 10,
-  reapDueMs: 5 * 60 * 1000,   // Again 后短时复习到期时间
+  reapDueMs: 5 * 60 * 1000,   // Again 后 5 分钟短练到期时间
 };
+/* 熟练度对数映射上界：14 天封顶在 95% 保留率下对应的稳定性 S（≈30），需连续稳定答对才可达满分 */
+const SCORE_S_MAX = Math.round(MAX_IV_DAYS * FSRS.factor / (Math.pow(FSRS.retention, 1/FSRS.decay) - 1));
 function isStrict(){ try{ return localStorage.getItem(STRICT_KEY)==='1'; }catch(e){ return false; } }
 function renderStrictBtn(){
   const b=$('strictBtn');
   if(!b) return;
   const strict=isStrict();
-  b.textContent=strict?'判分：严格':'判分：宽松';
-  b.className=strict?'strict-on':'';
+  b.textContent=strict?'严格':'宽松';
+  b.className=strict?'strict-badge strict-on':'strict-badge';
   // 输入说明只在 placeholder 出现一次，随判分开关同步更新
   $('answer').placeholder=strict?'输入拼音（含声调）':'输入拼音（不带声调）';
 }
@@ -354,17 +366,22 @@ function fsrsNextS(s, d, r, g, elapsedDays){
   const sr = s*(1 + Math.exp(FSRS.w[8])*(11-d)*Math.pow(s,-FSRS.w[9])*(Math.exp(FSRS.w[10]*(1-r))-1)*hg*eg);
   return clamp(sr, FSRS.sMin, FSRS.sMax);
 }
-/* 旧记录迁移：只在内存按 remain/updatedAt 推导等价 FSRS 状态，不改写历史字段 */
+function cappedIv(s){ return Math.min(MAX_IV_DAYS, Math.max(1, Math.round(fsrsInterval(s, FSRS.retention)))); }
+/* 旧记录迁移：只在内存按 remain/updatedAt 推导等价 FSRS 状态，不改写历史字段；due 同步受 14 天封顶约束 */
 function fsrsState(r){
   if(r && typeof r.s==='number' && typeof r.d==='number' && typeof r.due==='number'){
-    return {s:r.s, d:r.d, r:typeof r.r==='number'?r.r:0.9, iv:r.iv||Math.max(1,Math.round(r.s)),
-      due:r.due, last:r.last||0, reps:r.reps||0, lapses:r.lapses||0, st:typeof r.st==='number'?r.st:2};
+    const last = r.last||0;
+    const capBase = last>0 ? last : Date.now();
+    return {s:r.s, d:r.d, r:typeof r.r==='number'?r.r:FSRS.retention,
+      iv:Math.min(MAX_IV_DAYS, r.iv || cappedIv(r.s)),
+      due:Math.min(r.due, capBase + MAX_IV_DAYS*DAY_MS),
+      last:last, reps:r.reps||0, lapses:r.lapses||0, st:typeof r.st==='number'?r.st:2};
   }
   const remain = (r && typeof r.remain==='number') ? r.remain : 3;
   const at = (r && r.updatedAt>0) ? r.updatedAt : 0;
   const s = remain===0 ? fsrsInitS(3) : clamp(fsrsInitS(1)*Math.pow(1.5,3-Math.min(remain,3)), FSRS.sMin, FSRS.sMax);
   const d = clamp(fsrsInitD(3) + (remain-3)*0.8, FSRS.dMin, FSRS.dMax);
-  const iv = Math.max(1, Math.round(fsrsInterval(s, FSRS.retention)));
+  const iv = cappedIv(s);
   const due = remain===0 && at>0 ? at + iv*DAY_MS : Date.now();
   return {s, d, r:FSRS.retention, iv, due, last:at, reps:Math.max(0,3-remain), lapses:Math.max(0,remain-3),
     st:remain===0?2:1};
@@ -378,7 +395,7 @@ function applyFsrsReview(r, g, now){
   const first = st.reps===0;
   const s = first ? fsrsInitS(g) : fsrsNextS(st.s, st.d, R, g, elapsedDays);
   const d = first ? fsrsInitD(g) : fsrsNextD(st.d, g);
-  const iv = g===1 ? 0 : Math.max(1, Math.round(fsrsInterval(s, FSRS.retention)));
+  const iv = g===1 ? 0 : cappedIv(s);
   const due = g===1 ? now + FSRS.reapDueMs : now + iv*DAY_MS;
   r.s = rnd(s); r.d = rnd(d); r.r = rnd(R); r.iv = iv;
   r.last = now; r.due = due;
@@ -388,15 +405,16 @@ function applyFsrsReview(r, g, now){
   return {s:r.s, d:r.d, r:r.r, iv:iv, due:due, reps:r.reps, lapses:r.lapses, st:r.st};
 }
 /* ---------- 熟练度 0–100 分：只从本地 recordMap 的 FSRS 状态推导，不新增同步字段 ----------
-   口径：未练习(reps=0)为 0 分并归入不熟练；否则稳定性 S 取对数映射（0.4 天→0 分，180 天→100 分），
-   减去难度 D 扣分 (D-1)*2.5 与失误扣分 min(30, lapses*6)，裁剪到 0–100，随作答刷新且不随机跳动。
+   口径：未练习(reps=0)为 0 分并归入不熟练；否则稳定性 S 取对数映射（0.4 天→0 分，SCORE_S_MAX≈30 天→100 分，
+   对应 14 天封顶与 95% 保留率下的可达上界），减去难度 D 扣分 (D-1)*2.5 与失误扣分 min(30, lapses*6)，
+   裁剪到 0–100，随作答刷新且不随机跳动。
    五类互斥：重点练习(lapses≥2，反复错) > 非常熟练(≥80) > 熟练(≥60) > 一般(≥40) > 不熟练(<40，含未练习) */
 const MASTERY_CATS = [['weak','不熟练'],['normal','一般'],
   ['skilled','熟练'],['mastered','非常熟练'],['focus','重点练习']];
 function masteryOf(r){
   const fs=fsrsState(r);
   if(fs.reps===0) return {score:0, key:'weak', label:'不熟练'};
-  const sScore=(Math.log10(clamp(fs.s,0.4,180))-Math.log10(0.4))/(Math.log10(180)-Math.log10(0.4))*100;
+  const sScore=(Math.log10(clamp(fs.s,0.4,SCORE_S_MAX))-Math.log10(0.4))/(Math.log10(SCORE_S_MAX)-Math.log10(0.4))*100;
   const score=clamp(Math.round(sScore-(clamp(fs.d,1,10)-1)*2.5-Math.min(30,fs.lapses*6)),0,100);
   let key='weak', label='不熟练';
   if(fs.lapses>=2){ key='focus'; label='重点练习'; }
@@ -506,7 +524,7 @@ function showCard(){
   state.viewPos=hit;
   state.current=state.queue[hit];
   state.answered=false;
-  state.retries=0;
+  state.retryCount=0;
   state.cardShownAt=Date.now();
   const fs=fsrsState(ensureRecord(state.current));
   const info=fs.reps===0?'新字':(isDue(state.recordMap[state.current.c])?'到期复习':'抽查');
@@ -612,23 +630,35 @@ function submit(){
   const judgeMs=performance.now()-t0;
   if(!ok){
     // 答错不结算 FSRS、不跳题：原地提示、清空并保持焦点，允许反复重试
-    state.retries++;
+    state.retryCount++;
     const tip=$('retryTip');
     tip.className='retry-tip show';
-    tip.textContent=retryHint(it, state.retries);
+    tip.textContent=retryHint(it, state.retryCount);
     $('feedback').className='feedback'; $('feedback').innerHTML='';
     $('answer').value='';
     $('answer').focus();
-    logEvent('retry', 'char='+it.c+' tries='+state.retries+' judgeMs='+judgeMs.toFixed(1));
+    logEvent('retry', 'char='+it.c+' tries='+state.retryCount+' judgeMs='+judgeMs.toFixed(1));
     return;
   }
   state.answered=true;
-  const exactTone=isStrict() ? ok : it.t.some(t=>normTone(t)===normTone(raw));
-  const prefixOnly=!isStrict() && !exactTone && it.a.every(a=>norm(raw).length<norm(a).length && norm(a).indexOf(norm(raw))===0);
-  const g=ratingFor(true, exactTone, prefixOnly, Date.now()-(state.cardShownAt||Date.now()), state.retries);
-  const fs=applyFsrsReview(r, g, Date.now());
   const fb=$('feedback');
   let gap=0;
+  if(state.retryCount>0){
+    // 已看过正确拼音：照抄不计入 FSRS / 熟练度 / 统计 / reps，只安排本轮稍后隔几题无提示再考一次
+    gap=requeue(it);
+    fb.className='feedback skip';
+    fb.innerHTML='<div class="fb-title">✓ 照抄不计入，稍后再考一次</div>';
+    $('retryTip').className='retry-tip'; $('retryTip').textContent='';
+    saveSession();
+    autoNextTimer=setTimeout(()=>{ autoNextTimer=null; next(); }, 350);
+    logEvent('answer', 'char='+it.c+' ok=1 retries='+state.retryCount+' excluded=1 gap='+gap+
+      ' judgeMs='+judgeMs.toFixed(1)+' totalMs='+(performance.now()-t0).toFixed(1));
+    return;
+  }
+  const exactTone=isStrict() ? ok : it.t.some(t=>normTone(t)===normTone(raw));
+  const prefixOnly=!isStrict() && !exactTone && it.a.every(a=>norm(raw).length<norm(a).length && norm(a).indexOf(norm(raw))===0);
+  const g=ratingFor(true, exactTone, prefixOnly, Date.now()-(state.cardShownAt||Date.now()), state.retryCount);
+  const fs=applyFsrsReview(r, g, Date.now());
   if(g===1){
     gap=requeue(it);
   }else{
@@ -643,7 +673,7 @@ function submit(){
   updateStats();
   const statsMs=performance.now()-tStats;
   autoNextTimer=setTimeout(()=>{ autoNextTimer=null; next(); }, 350);
-  logEvent('answer', 'char='+it.c+' ok='+ok+' retries='+state.retries+' g='+g+' s='+fs.s+
+  logEvent('answer', 'char='+it.c+' ok='+ok+' retries='+state.retryCount+' g='+g+' s='+fs.s+
     ' d='+fs.d+' r='+fs.r+' iv='+fs.iv+' reps='+fs.reps+' lapses='+fs.lapses+' gap='+gap+
     ' judgeMs='+judgeMs.toFixed(1)+' statsMs='+statsMs.toFixed(1)+' totalMs='+(performance.now()-t0).toFixed(1));
 }
@@ -713,6 +743,7 @@ function init(){
   $('filterInput').value=state.filter==='all'?'':state.filter;
   renderFilterBar();
   renderStrictBtn();
+  bindTitleLongPress();
   if(!saved) buildQueue(false);
   else if(!state.queue.length) buildQueue(false);
   $('resultView').classList.remove('show');
@@ -786,11 +817,28 @@ if($('strictBtn')) $('strictBtn').onclick=function(){
   try{ localStorage.setItem(STRICT_KEY, isStrict()?'0':'1'); }catch(e){}
   renderStrictBtn();
   const tip=$('retryTip');
-  if(tip.className.indexOf('show')>=0 && state.current) tip.textContent=retryHint(state.current, state.retries);
+  if(tip.className.indexOf('show')>=0 && state.current) tip.textContent=retryHint(state.current, state.retryCount);
 };
-if($('logBtn')) $('logBtn').onclick=()=>window.PinyinBridge.showLogs();
+/* 日志隐藏入口：长按标题约 1.5 秒（仅原生壳提供日志查看能力） */
+function bindTitleLongPress(){
+  const title=$('appTitle');
+  if(!title) return;
+  const hasLogs=!!(window.PinyinBridge && window.PinyinBridge.showLogs);
+  if(hasLogs) title.setAttribute('title', '长按 1.5 秒查看日志');
+  let timer=null;
+  const start=()=>{ clearTimeout(timer); if(!hasLogs) return;
+    timer=setTimeout(()=>{ timer=null; try{ window.PinyinBridge.showLogs(); }catch(e){} }, 1500); };
+  const cancel=()=>{ clearTimeout(timer); timer=null; };
+  title.addEventListener('touchstart', start, {passive:true});
+  title.addEventListener('touchend', cancel);
+  title.addEventListener('touchcancel', cancel);
+  title.addEventListener('touchmove', cancel);
+  title.addEventListener('mousedown', start);
+  title.addEventListener('mouseup', cancel);
+  title.addEventListener('mouseleave', cancel);
+}
 
-$('syncBtn').onclick = () => window.PinyinBridge.syncNow(); $('settingsBtn').onclick = () => window.PinyinBridge.openSettings();
+$('settingsBtn').onclick = () => window.PinyinBridge.openSettings();
 init();
 </script>
 </body>

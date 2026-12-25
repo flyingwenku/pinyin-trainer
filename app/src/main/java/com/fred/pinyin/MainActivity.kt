@@ -6,15 +6,21 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.view.Menu
 import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.Spinner
+import android.widget.TextView
 import android.widget.Toast
 import com.fred.pinyin.data.AppLog
 import com.fred.pinyin.data.ProgressStore
@@ -26,6 +32,8 @@ class MainActivity : Activity() {
     private lateinit var prefs: SyncPrefs
     private lateinit var logStore: AppLog
     private lateinit var web: WebView
+    private val syncHandler = Handler(Looper.getMainLooper())
+    private var autoSyncTask: Runnable? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,6 +44,11 @@ class MainActivity : Activity() {
         logStore = AppLog(this)
         store.logger = { logStore.add(it) }
         logStore.add("app start")
+
+        if (!prefs.logHintShown) {
+            Toast.makeText(this, "长按标题「拼音纠错练习」1.5 秒可查看日志", Toast.LENGTH_LONG).show()
+            prefs.logHintShown = true
+        }
 
         web = WebView(this)
         web.settings.javaScriptEnabled = true
@@ -48,18 +61,44 @@ class MainActivity : Activity() {
         }
         web.loadUrl("file:///android_asset/index.html")
         setContentView(web)
+        scheduleAutoSync()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        scheduleAutoSync()
+    }
+
+    override fun onDestroy() {
+        autoSyncTask?.let { syncHandler.removeCallbacks(it) }
+        autoSyncTask = null
+        super.onDestroy()
     }
 
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
+        // 同步设置是同步唯一入口（立即同步与自动同步间隔均在对话框内）
         menu?.add("同步设置")?.setOnMenuItemClickListener {
             showSyncDialog()
             true
         }
-        menu?.add("立即同步")?.setOnMenuItemClickListener {
-            doSync()
-            true
-        }
         return true
+    }
+
+    /** 按设备本地间隔定时触发同步；0 表示关闭，不写进 progress.json。 */
+    private fun scheduleAutoSync() {
+        autoSyncTask?.let { syncHandler.removeCallbacks(it) }
+        autoSyncTask = null
+        val minutes = prefs.autoSyncMinutes
+        if (minutes <= 0) return
+        val task = Runnable {
+            if (prefs.ready) {
+                logStore.add("auto sync every $minutes min")
+                doSync()
+            }
+            scheduleAutoSync()
+        }
+        autoSyncTask = task
+        syncHandler.postDelayed(task, minutes * 60_000L)
     }
 
     private fun doSync() {
@@ -85,30 +124,49 @@ class MainActivity : Activity() {
             hint = "应用密码"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
+        val intervalValues = SyncPrefs.AUTO_SYNC_OPTIONS
+        val intervalLabels = arrayOf("关闭", "1 分钟", "5 分钟", "15 分钟", "30 分钟")
+        val intervalSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, intervalLabels)
+            setSelection(intervalValues.indexOf(prefs.autoSyncMinutes).coerceAtLeast(0))
+        }
         val debug = CheckBox(this).apply {
             text = "记录调试日志（默认关闭）"
             isChecked = logStore.enabled
         }
+        val syncNowBtn = Button(this).apply { text = "立即同步" }
         box.addView(url)
         box.addView(user)
         box.addView(pass)
+        box.addView(TextView(this).apply { text = "自动同步间隔（默认 5 分钟）" })
+        box.addView(intervalSpinner)
         box.addView(debug)
+        box.addView(syncNowBtn)
+
+        fun saveFields(): Boolean {
+            val newUrl = url.text.toString().trim()
+            val newUser = user.text.toString().trim()
+            val newPass = pass.text.toString()
+            val changed = newUrl != prefs.url || newUser != prefs.user || newPass != prefs.password
+            val intervalChanged = intervalValues[intervalSpinner.selectedItemPosition] != prefs.autoSyncMinutes
+            prefs.url = newUrl
+            prefs.user = newUser
+            prefs.password = newPass
+            prefs.autoSyncMinutes = intervalValues[intervalSpinner.selectedItemPosition]
+            logStore.enabled = debug.isChecked
+            scheduleAutoSync()
+            return changed || intervalChanged
+        }
+        syncNowBtn.setOnClickListener {
+            val changed = saveFields()
+            if (changed) logStore.add("sync settings saved before manual sync")
+            doSync()
+        }
 
         AlertDialog.Builder(this)
             .setTitle("同步设置")
             .setView(box)
-            .setPositiveButton("保存") { _, _ ->
-                val newUrl = url.text.toString().trim()
-                val newUser = user.text.toString().trim()
-                val newPass = pass.text.toString()
-                val changed = newUrl != prefs.url || newUser != prefs.user || newPass != prefs.password
-                prefs.url = newUrl
-                prefs.user = newUser
-                prefs.password = newPass
-                logStore.enabled = debug.isChecked
-                // 只改了日志开关时不必触发一次网络同步
-                if (changed) doSync()
-            }
+            .setPositiveButton("保存") { _, _ -> saveFields() }
             .setNegativeButton("取消", null)
             .show()
     }
